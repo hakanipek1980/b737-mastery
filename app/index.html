@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#08101d" />
+  <title>B737 Mastery — 737-800 &amp; 737 MAX Adaptive Training Dojo</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="safety-banner">
+    For training and self-assessment purposes only. Always verify current Boeing AMM / FIM / Training Manual revision before performing aircraft maintenance.
+  </div>
+
+  <header id="topbar" class="topbar hidden">
+    <div class="topbar-inner">
+      <div class="brand" id="brandHomeBtn">
+        <div class="brand-badge">737</div>
+        <div>
+          <span class="brand-title">B737 Mastery</span>
+          <span class="brand-sub">NG · MAX · Differences Dojo</span>
+        </div>
+      </div>
+
+      <nav class="nav-pills">
+        <button class="nav-btn active" data-view="lobby">Dojo</button>
+        <button class="nav-btn" data-view="stats">My Progress</button>
+        <button class="nav-btn instructor-pill hidden" id="navInstructorBtn" data-view="instructor">Instructor Hub</button>
+        <button class="nav-btn" id="signOutBtn" title="Sign out">Sign Out</button>
+      </nav>
+    </div>
+  </header>
+
+  <main id="appRoot" class="container">
+    <div class="login-shell">
+      <p class="sub">Initializing Flight Deck Dojo…</p>
+    </div>
+  </main>
+
+  <script type="module" src="./app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>

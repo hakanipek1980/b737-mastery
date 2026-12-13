@@ -1,0 +1,9 @@
+# Protect Boeing-derived training JSONs, private prompts, and local secrets from public Git
+data/
+data/*.json
+data/**/*.json
+prompts/
+.DS_Store
+.env
+.env.*
+node_modules/
