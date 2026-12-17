@@ -802,6 +802,42 @@ button, input, textarea, select {
 .heat-cell.lvl-low { border-color: rgba(251, 113, 133, 0.55); }
 
 .table-wrap { overflow-x: auto; }
+.table-wrap.scroll-y {
+  max-height: 340px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.table-wrap.scroll-y thead th {
+  position: sticky;
+  top: 0;
+  background: var(--bg-card);
+  z-index: 2;
+}
+.access-form-row {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr auto;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.access-form-row input {
+  width: 100%;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 13px;
+  font-size: 13.5px;
+  outline: none;
+}
+.access-form-row input:focus { border-color: var(--yoda); }
+.btn-sm {
+  padding: 5px 11px;
+  font-size: 12px;
+  border-radius: 9px;
+}
+@media (max-width: 640px) {
+  .access-form-row { grid-template-columns: 1fr; }
+}
 table.data-table {
   width: 100%;
   border-collapse: collapse;

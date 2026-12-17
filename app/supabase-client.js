@@ -42,6 +42,62 @@ export async function checkInstructorRole(userId) {
   return data;
 }
 
+export async function checkMasteryAccess(email) {
+  const cleaned = String(email || '').trim().toLowerCase();
+  if (!cleaned) return null;
+  const { data, error } = await supabase
+    .from('mastery_access')
+    .select('email, note, added_at')
+    .eq('email', cleaned)
+    .maybeSingle();
+  if (error) return null;
+  return data;
+}
+
+export async function fetchMasteryAccessList() {
+  const PAGE_SIZE = 1000;
+  const all = [];
+  let from = 0;
+  while (true) {
+    const { data, error } = await supabase
+      .from('mastery_access')
+      .select('email, note, added_at')
+      .order('email', { ascending: true })
+      .range(from, from + PAGE_SIZE - 1);
+    if (error) throw error;
+    if (!data || data.length === 0) break;
+    all.push(...data);
+    if (data.length < PAGE_SIZE) break;
+    from += PAGE_SIZE;
+  }
+  return all;
+}
+
+export async function addMasteryAccess(email, note = '') {
+  const cleanedEmail = String(email || '').trim().toLowerCase();
+  if (!cleanedEmail || !cleanedEmail.includes('@')) {
+    throw new Error('Please enter a valid email address.');
+  }
+  const cleanedNote = String(note || '').trim().slice(0, 120) || null;
+  const { data, error } = await supabase
+    .from('mastery_access')
+    .upsert({ email: cleanedEmail, note: cleanedNote }, { onConflict: 'email' })
+    .select('email, note, added_at')
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+export async function removeMasteryAccess(email) {
+  const cleanedEmail = String(email || '').trim().toLowerCase();
+  if (!cleanedEmail) throw new Error('Email is required.');
+  const { error } = await supabase
+    .from('mastery_access')
+    .delete()
+    .eq('email', cleanedEmail);
+  if (error) throw error;
+}
+
 export async function ensureProfile(user) {
   const { data: existing } = await supabase
     .from('mastery_profiles')
@@ -233,10 +289,11 @@ export async function saveSessionAndUpdateProfile(userId, profile, sessionSummar
 
 // Instructor-only queries (RLS enforced on server)
 export async function fetchInstructorDashboardData() {
-  const [profilesRes, sessionsRes, attemptsRes] = await Promise.all([
+  const [profilesRes, sessionsRes, attemptsRes, accessList] = await Promise.all([
     supabase.from('mastery_profiles').select('*').order('xp', { ascending: false }),
     supabase.from('mastery_sessions').select('*').order('completed_at', { ascending: false }).limit(200),
-    supabase.from('mastery_attempts').select('concept_tag, is_correct, is_reinforcement, card_id, user_id').order('created_at', { ascending: false }).limit(1000)
+    supabase.from('mastery_attempts').select('concept_tag, is_correct, is_reinforcement, card_id, user_id').order('created_at', { ascending: false }).limit(1000),
+    fetchMasteryAccessList()
   ]);
   if (profilesRes.error) throw profilesRes.error;
   if (sessionsRes.error) throw sessionsRes.error;
@@ -244,7 +301,8 @@ export async function fetchInstructorDashboardData() {
   return {
     profiles: profilesRes.data || [],
     sessions: sessionsRes.data || [],
-    attempts: attemptsRes.data || []
+    attempts: attemptsRes.data || [],
+    accessList: accessList || []
   };
 }
 

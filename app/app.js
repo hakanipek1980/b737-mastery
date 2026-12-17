@@ -3,6 +3,9 @@ import {
   signOut,
   getCurrentUser,
   checkInstructorRole,
+  checkMasteryAccess,
+  addMasteryAccess,
+  removeMasteryAccess,
   ensureProfile,
   updateDisplayName,
   fetchAllActiveCards,
@@ -121,6 +124,8 @@ const state = {
   instructorData: null,
   importText: '',
   importStatus: null,
+  accessSearch: '',
+  accessStatus: null,
   editingName: false
 };
 
@@ -157,9 +162,22 @@ async function initializeAuthenticatedUser(user) {
   appRoot.innerHTML = `<div class="login-shell">${renderMascotSVG('idle', 88)}<p class="sub">Loading your 737 Mastery profile &amp; cards…</p></div>`;
 
   try {
-    const [profile, instructor, cards, progressRows, sessions] = await Promise.all([
-      ensureProfile(user),
+    const [instructor, accessRow] = await Promise.all([
       checkInstructorRole(user.id),
+      checkMasteryAccess(user.email)
+    ]);
+
+    if (!instructor && !accessRow) {
+      await signOut().catch(() => {});
+      state.user = null;
+      state.profile = null;
+      state.instructor = null;
+      renderLogin(`Access is not enabled for ${user.email || 'this account'}. Your 737 SWPM login is valid, but B737 Mastery requires whitelist approval — contact ipek.hakan@sunexpress.com.`);
+      return;
+    }
+
+    const [profile, cards, progressRows, sessions] = await Promise.all([
+      ensureProfile(user),
       fetchAllActiveCards(),
       fetchUserProgress(user.id),
       fetchUserSessions(user.id)
@@ -980,11 +998,38 @@ async function renderInstructor() {
     }
   }
 
-  const { profiles, sessions, attempts } = state.instructorData;
+  const { profiles, sessions, attempts, accessList = [] } = state.instructorData;
   const totalSessions = sessions.length;
   const avgAcc = sessions.length > 0
     ? Math.round(sessions.reduce((s, r) => s + (r.total_cards ? (r.correct_cards / r.total_cards) * 100 : 0), 0) / sessions.length)
     : 0;
+  const myEmailLower = String(state.user?.email || '').trim().toLowerCase();
+  const accessFeedback = state.accessStatus
+    ? `<div class="${state.accessStatus.ok ? 'success-box' : 'error-box'}" style="margin-bottom:12px;">${escapeHtml(state.accessStatus.message)}</div>`
+    : '';
+  const buildAccessRowsHtml = (filterStr = '') => {
+    const q = String(filterStr || '').trim().toLowerCase();
+    const filtered = q
+      ? accessList.filter((a) => a.email.toLowerCase().includes(q) || String(a.note || '').toLowerCase().includes(q))
+      : accessList;
+    if (filtered.length === 0) {
+      return `<tr><td colspan="4" style="color:var(--text-muted);text-align:center;">No matching emails in whitelist.</td></tr>`;
+    }
+    return filtered.map((a) => {
+      const isSelf = a.email.toLowerCase() === myEmailLower;
+      const addedDate = a.added_at ? new Date(a.added_at).toLocaleDateString() : '—';
+      return `
+        <tr>
+          <td><strong>${escapeHtml(a.email)}</strong>${isSelf ? ` <span class="pill green" style="margin-left:6px;">You</span>` : ''}</td>
+          <td style="color:var(--text-muted);">${escapeHtml(a.note || '—')}</td>
+          <td style="color:var(--text-muted);white-space:nowrap;">${addedDate}</td>
+          <td style="text-align:right;white-space:nowrap;">
+            <button class="btn btn-danger btn-sm" data-revoke-email="${escapeHtml(a.email)}" ${isSelf ? 'disabled title="Instructor accounts retain access"' : ''}>Revoke</button>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  };
 
   // Aggregate struggled concepts across class
   const conceptStats = new Map();
@@ -1046,6 +1091,33 @@ async function renderInstructor() {
         <button class="btn btn-secondary" id="validateJsonBtn">Validate Schema</button>
         <button class="btn btn-primary" id="uploadJsonBtn">Upload Verified Cards to Supabase</button>
         <button class="btn btn-secondary" id="refreshInstructorBtn">Refresh Class Data</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+        <h3 style="margin:0;">🔐 Access Whitelist (<code>mastery_access</code>)</h3>
+        <span class="pill sky" id="accessCountPill">${accessList.length} allowed emails</span>
+      </div>
+      <p style="font-size:13px;color:var(--text-muted);margin:0 0 12px;">
+        Only emails in this list (plus instructors) can access B737 Mastery. Users sign in with their existing 737 SWPM credentials; edits sync directly with Supabase <code>public.mastery_access</code>.
+      </p>
+      ${accessFeedback}
+      <form id="addAccessForm" class="access-form-row">
+        <input id="accessEmailInput" type="email" placeholder="name@sunexpress.com" required />
+        <input id="accessNoteInput" type="text" maxlength="120" placeholder="Note (e.g. Line MX / MAX 10)" />
+        <button type="submit" class="btn btn-primary">Grant Access</button>
+      </form>
+      <div class="field" style="margin-bottom:10px;">
+        <input id="accessSearchInput" type="search" value="${escapeHtml(state.accessSearch)}" placeholder="Filter whitelist by email or note…" />
+      </div>
+      <div class="table-wrap scroll-y">
+        <table class="data-table">
+          <thead><tr><th>Email</th><th>Note</th><th>Added</th><th style="text-align:right;">Action</th></tr></thead>
+          <tbody id="accessTableBody">
+            ${buildAccessRowsHtml(state.accessSearch)}
+          </tbody>
+        </table>
       </div>
     </div>
 
@@ -1138,7 +1210,55 @@ async function renderInstructor() {
 
   document.getElementById('refreshInstructorBtn').addEventListener('click', () => {
     state.instructorData = null;
+    state.accessStatus = null;
     renderInstructor();
+  });
+
+  const bindRevokeHandlers = () => {
+    appRoot.querySelectorAll('[data-revoke-email]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const email = btn.dataset.revokeEmail;
+        if (!email || !confirm(`Revoke B737 Mastery access for ${email}?`)) return;
+        btn.disabled = true;
+        try {
+          await removeMasteryAccess(email);
+          state.instructorData.accessList = state.instructorData.accessList.filter((a) => a.email !== email);
+          state.accessStatus = { ok: true, message: `Revoked access for ${email}.` };
+          renderInstructor();
+        } catch (err) {
+          state.accessStatus = { ok: false, message: `Could not revoke ${email}: ${err.message}` };
+          renderInstructor();
+        }
+      });
+    });
+  };
+  bindRevokeHandlers();
+
+  document.getElementById('addAccessForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const emailVal = document.getElementById('accessEmailInput')?.value || '';
+    const noteVal = document.getElementById('accessNoteInput')?.value || '';
+    try {
+      const added = await addMasteryAccess(emailVal, noteVal);
+      const next = state.instructorData.accessList.filter((a) => a.email !== added.email);
+      next.push(added);
+      next.sort((a, b) => a.email.localeCompare(b.email));
+      state.instructorData.accessList = next;
+      state.accessStatus = { ok: true, message: `Granted access to ${added.email}.` };
+      renderInstructor();
+    } catch (err) {
+      state.accessStatus = { ok: false, message: `Could not grant access: ${err.message}` };
+      renderInstructor();
+    }
+  });
+
+  document.getElementById('accessSearchInput')?.addEventListener('input', (e) => {
+    state.accessSearch = e.target.value;
+    const tbody = document.getElementById('accessTableBody');
+    if (tbody) {
+      tbody.innerHTML = buildAccessRowsHtml(state.accessSearch);
+      bindRevokeHandlers();
+    }
   });
 }
 
