@@ -328,7 +328,7 @@ function renderLobby() {
         <span class="step-num">1</span>
         <h2>Select Aircraft Track</h2>
       </div>
-      <div class="choice-grid">
+      <div class="choice-grid four">
         ${AIRCRAFT_OPTIONS.map((ac) => {
           const count = effectiveCards.filter((c) => c.aircraft === ac.id).length;
           return `
@@ -1033,7 +1033,7 @@ async function renderInstructor() {
     <div class="panel">
       <h3>📥 NotebookLM JSON Card Importer (Verified Bulk Upsert)</h3>
       <p style="font-size:13px;color:var(--text-muted);margin:0 0 12px;">
-        Paste the JSON array generated from <code>737 NG Training Manuals</code> or <code>737 MAX Training Manuals</code> (or upload a <code>.json</code> file). Existing <code>card_code</code> entries update cleanly without duplicates.
+        Paste the JSON array generated from <code>737 NG</code>, <code>737 MAX</code>, or <code>737-10 (MAX10)</code> training manuals (or upload a <code>.json</code> file). Valid <code>aircraft</code> values: <code>NG</code>, <code>MAX</code>, <code>DIFF</code>, <code>MAX10</code>. Existing <code>card_code</code> entries update cleanly without duplicates.
       </p>
       ${importFeedback}
       <div class="field">

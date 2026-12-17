@@ -32,6 +32,11 @@ export const ATA_META = {
   '49': { title: 'APU', icon: '⚙️' },
   '51': { title: 'Structures & SRM', icon: '🏗️' },
   '52': { title: 'Doors', icon: '🚪' },
+  '53': { title: 'Fuselage', icon: '🛩️' },
+  '54': { title: 'Nacelles / Pylons', icon: '🔧' },
+  '55': { title: 'Stabilizers', icon: '📐' },
+  '56': { title: 'Windows', icon: '🪟' },
+  '57': { title: 'Wings', icon: '🪽' },
   '70': { title: 'Powerplant / CFM56', icon: '🚀' },
   '71': { title: 'Powerplant', icon: '🚀' },
   '72': { title: 'Engine (CFM56-7B)', icon: '🌀' },
@@ -48,7 +53,8 @@ export const ATA_META = {
 export const AIRCRAFT_OPTIONS = [
   { id: 'NG', label: '737-800 (NG)', badge: 'CFM56 · Classic NG', desc: 'Next Generation systems & logic' },
   { id: 'MAX', label: '737 MAX', badge: 'LEAP-1B · FBW Spoilers', desc: 'MAX architecture & new systems' },
-  { id: 'DIFF', label: 'NG vs MAX', badge: 'Differences Track', desc: 'High-value fleet differences' }
+  { id: 'DIFF', label: 'NG vs MAX', badge: 'Differences Track', desc: 'High-value fleet differences' },
+  { id: 'MAX10', label: '737-10 (MAX 10)', badge: 'MAX 10 Differences', desc: 'New fleet 737-10 differences & systems' }
 ];
 
 export const LEVEL_OPTIONS = [
@@ -362,7 +368,7 @@ export function validateImportPayload(rawInput) {
     else if (seenCodes.has(c.card_code)) errors.push(`${tag}: duplicate card_code "${c.card_code}"`);
     else seenCodes.add(c.card_code);
 
-    if (!['NG', 'MAX', 'DIFF'].includes(c.aircraft)) errors.push(`${tag}: aircraft must be NG, MAX, or DIFF`);
+    if (!['NG', 'MAX', 'DIFF', 'MAX10'].includes(c.aircraft)) errors.push(`${tag}: aircraft must be NG, MAX, DIFF, or MAX10`);
     if (!c.ata_chapter) errors.push(`${tag}: missing ata_chapter`);
     if (![1, 2, 3].includes(Number(c.level))) errors.push(`${tag}: level must be 1, 2, or 3`);
     if (!c.concept_tag || !c.concept_title) errors.push(`${tag}: missing concept_tag or concept_title`);
