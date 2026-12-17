@@ -1,4 +1,4 @@
-const CACHE_NAME = 'b737-mastery-shell-v6';
+const CACHE_NAME = 'b737-mastery-shell-v7';
 const SHELL_ASSETS = [
   './',
   './index.html',

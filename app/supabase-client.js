@@ -107,12 +107,23 @@ export async function fetchAllActiveCards() {
 }
 
 export async function fetchUserProgress(userId) {
-  const { data, error } = await supabase
-    .from('mastery_progress')
-    .select('*')
-    .eq('user_id', userId);
-  if (error) throw error;
-  return data || [];
+  const PAGE_SIZE = 1000;
+  const all = [];
+  let from = 0;
+  while (true) {
+    const { data, error } = await supabase
+      .from('mastery_progress')
+      .select('*')
+      .eq('user_id', userId)
+      .order('card_id', { ascending: true })
+      .range(from, from + PAGE_SIZE - 1);
+    if (error) throw error;
+    if (!data || data.length === 0) break;
+    all.push(...data);
+    if (data.length < PAGE_SIZE) break;
+    from += PAGE_SIZE;
+  }
+  return all;
 }
 
 export async function fetchUserSessions(userId, limit = 20) {
@@ -225,7 +236,7 @@ export async function fetchInstructorDashboardData() {
   const [profilesRes, sessionsRes, attemptsRes] = await Promise.all([
     supabase.from('mastery_profiles').select('*').order('xp', { ascending: false }),
     supabase.from('mastery_sessions').select('*').order('completed_at', { ascending: false }).limit(200),
-    supabase.from('mastery_attempts').select('concept_tag, is_correct, is_reinforcement, card_id, user_id').limit(2000)
+    supabase.from('mastery_attempts').select('concept_tag, is_correct, is_reinforcement, card_id, user_id').order('created_at', { ascending: false }).limit(1000)
   ]);
   if (profilesRes.error) throw profilesRes.error;
   if (sessionsRes.error) throw sessionsRes.error;
